@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>情侣点餐</title>
+    <!-- PWA Meta Tags -->
+    <meta name="theme-color" content="#ff6b6b">
+    <meta name="description" content="专为情侣设计的点餐应用，一起选择美味食物">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icons/icon-192x192.png">
+    <link rel="icon" type="image/png" href="icons/icon-192x192.png">
+    
+    <link rel="stylesheet" href="mobile.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1 class="title">情侣点餐</h1>
+            <p class="subtitle">一起选择我们的美食</p>
+        </header>
+
+        <main class="main-content">
+            <section class="menu-section">
+                <div class="section-header">
+                    <h2><i class="fas fa-utensils"></i> 菜单</h2>
+                    <button id="add-dish-btn" class="add-dish-btn">
+                        <i class="fas fa-plus"></i> 添加
+                    </button>
+                </div>
+
+                <div class="menu-grid" id="menu-grid">
+                    <!-- 菜品将通过JavaScript动态生成 -->
+                </div>
+            </section>
+
+            <section class="order-section">
+                <div class="section-header">
+                    <h2><i class="fas fa-shopping-basket"></i> 点餐篮</h2>
+                </div>
+
+                <div class="order-items" id="order-items">
+                    <div class="empty-order">
+                        <i class="fas fa-shopping-basket fa-3x"></i>
+                        <p>点餐篮是空的</p>
+                        <p>添加一些美食吧！</p>
+                    </div>
+                </div>
+
+                <div class="order-summary">
+                    <div class="summary-row">
+                        <span>总计:</span>
+                        <span id="total-price">¥0.00</span>
+                    </div>
+                    <button id="checkout-btn" class="checkout-btn">
+                        确认点餐
+                    </button>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- 添加菜品模态框 -->
+    <div class="modal" id="add-dish-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>添加新菜品</h3>
+                <span class="close-modal">&times;</span>
+            </div>
+            <div class="modal-body">
+                <form id="add-dish-form">
+                    <div class="form-group">
+                        <label for="dish-name">菜品名称</label>
+                        <input type="text" id="dish-name" required placeholder="请输入菜品名称">
+                    </div>
+                    <div class="form-group">
+                        <label for="dish-price">价格 (¥)</label>
+                        <input type="number" id="dish-price" required min="0" step="0.01" placeholder="请输入价格">
+                    </div>
+                    <div class="form-group">
+                        <label for="dish-description">描述 (可选)</label>
+                        <textarea id="dish-description" placeholder="请输入菜品描述"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="dish-image">菜品图片 (可选)</label>
+                        <input type="file" id="dish-image" accept="image/*" capture="environment">
+                        <div class="image-preview" id="image-preview"></div>
+                    </div>
+                    <div class="form-actions">
+                        <button type="button" class="btn btn-secondary" id="cancel-add-dish">取消</button>
+                        <button type="submit" class="btn btn-primary">添加菜品</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- 确认点餐模态框 -->
+    <div class="modal" id="checkout-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>确认点餐</h3>
+                <span class="close-modal checkout-close">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="checkout-summary">
+                    <h4>点餐清单</h4>
+                    <div id="checkout-items">
+                        <!-- 点餐项将通过JavaScript动态生成 -->
+                    </div>
+                    <div class="checkout-total">
+                        <strong>总计: <span id="checkout-total-price">¥0.00</span></strong>
+                    </div>
+                    <div class="form-actions">
+                        <button type="button" class="btn btn-secondary" id="cancel-checkout">取消</button>
+                        <button type="button" class="btn btn-primary" id="confirm-checkout">确认点餐</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PWA安装提示 -->
+    <div id="install-prompt" class="install-prompt">
+        <div class="install-content">
+            <p>将应用安装到桌面以获得更好的体验</p>
+            <button id="install-button" class="btn btn-primary">安装</button>
+            <button id="dismiss-button" class="btn btn-secondary">稍后</button>
+        </div>
+    </div>
+
+    <script src="mobile.js"></script>
+    <!-- PWA注册脚本 -->
+    <script>
+        // 检查浏览器是否支持PWA
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('service-worker.js')
+                    .then(registration => {
+                        console.log('SW registered: ', registration);
+                    })
+                    .catch(registrationError => {
+                        console.log('SW registration failed: ', registrationError);
+                    });
+            });
+        }
+
+        // PWA安装功能
+        let deferredPrompt;
+        const installPrompt = document.getElementById('install-prompt');
+        const installButton = document.getElementById('install-button');
+        const dismissButton = document.getElementById('dismiss-button');
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            // 阻止默认的安装提示
+            e.preventDefault();
+            // 保存事件以便稍后触发
+            deferredPrompt = e;
+            // 显示安装提示
+            installPrompt.style.display = 'block';
+        });
+
+        installButton.addEventListener('click', () => {
+            // 隐藏安装提示
+            installPrompt.style.display = 'none';
+            // 如果之前保存了事件，则触发它
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                deferredPrompt.userChoice.then((choiceResult) => {
+                    if (choiceResult.outcome === 'accepted') {
+                        console.log('User accepted the install prompt');
+                    } else {
+                        console.log('User dismissed the install prompt');
+                    }
+                    deferredPrompt = null;
+                });
+            }
+        });
+
+        dismissButton.addEventListener('click', () => {
+            // 隐藏安装提示
+            installPrompt.style.display = 'none';
+        });
+
+        // 应用已安装的事件
+        window.addEventListener('appinstalled', (evt) => {
+            console.log('App installed');
+            // 隐藏安装提示
+            installPrompt.style.display = 'none';
+        });
+    </script>
+</body>
+</html>
